@@ -8,7 +8,7 @@ import seaborn as sns
 import networkx as nx
 
 from torch.utils.data import Dataset, random_split, ConcatDataset
-from torch_geometric.data import Batch
+from torch_geometric.data import Batch, Data
 from torch_geometric.loader import DataLoader
 from torch_geometric.datasets import TUDataset, GEDDataset
 from torch_geometric.utils import to_networkx
@@ -65,6 +65,32 @@ class CustomGraphPairDataset(Dataset):
         norm_ged = self.norm_ged_matrix[i, j]
         return g1, g2, norm_ged
 
+def permute_graph(data):
+    g = torch.Generator(device="cpu").manual_seed(1)
+
+    n = data.num_nodes
+
+    # New ordering of the nodes
+    perm = torch.randperm(n, generator=g)
+
+    # Permute node features
+    x_new = data.x[perm]
+
+    # Mapping: old node index -> new node index
+    inv_perm = torch.empty_like(perm)
+    inv_perm[perm] = torch.arange(n, device=perm.device)
+
+    # Remap edge indices
+    edge_index_new = inv_perm[data.edge_index]
+
+    # Construct permuted graph
+    data_perm = Data(
+    edge_index=edge_index_new,
+    x=x_new,
+    y=data.y
+    )
+
+    return data_perm, perm
 
 # def plot_assignments_and_alphas(idx1, idx2, soft_assignment, alphas):
 #     # Load dataset
@@ -393,21 +419,21 @@ def plot_assignments_and_alphas(
         labels=np.arange(1, len(alphas) + 1, 5)
     )
 
-    alpha_min = np.min(alphas)
-    alpha_max = np.max(alphas)
-    margin = 0.05 * (alpha_max - alpha_min) # or 0.3
+    # alpha_min = np.min(alphas)
+    # alpha_max = np.max(alphas)
+    # margin = 0.05 * (alpha_max - alpha_min) # or 0.3
 
-    ax2.set_ylim(
-        max(0, alpha_min - margin),
-        alpha_max + margin,
-    )
-    # ax2.set_ylim(0, 1.0)
+    # ax2.set_ylim(
+    #     max(0, alpha_min - margin),
+    #     alpha_max + margin,
+    # )
+    ax2.set_ylim(0, 1.0)
 
     sns.despine(ax=ax2)
 
     plt.tight_layout()
     # plt.show()
-    plt.savefig(f"res/journal/BZR/identity/assignment_{idx1}_{idx2}.pdf", dpi=500)
+    plt.savefig(f"res/journal/PROTEINS_full/invariance_test/assignment_{idx1}_{idx2}_perm.pdf", dpi=500)
     plt.close()
 
 
@@ -750,13 +776,13 @@ def main(args):
     # indices = [2, 2, 80, 267, 349, 380]
 
     # PROTEINS:
-    # indices = [2, 2, 56, 267]
+    indices = [2, 2, 56, 267]
     # indices = [2] + list(range(100))
     # indices = [2, 2, 56, 267, 9, 28, 43, 48, 88]
     # indices = [2, 43]
 
     # BZR:
-    indices = [1, 3, 85, 98]
+    # indices = [1, 3, 85, 98]
 
     # print(
     #     norm_ged_matrix[1, 4].item(),
@@ -769,6 +795,12 @@ def main(args):
     selected_graphs = [dataset[i] for i in indices]
 
     G0 = selected_graphs[0]
+    # perm = None
+
+    # G = dataset[2]
+    # G0, perm = permute_graph(G)
+    # selected_graphs[0] = G0
+
     others = selected_graphs[1:]
 
     graph_dataset = GraphDataset(selected_graphs)
@@ -868,10 +900,17 @@ def main(args):
                 node_mask_b,
             )
 
+            # cost_matrix_perm = cost_matrix.clone()
+            # n_a = int(num_nodes_a[0].item())
+
+            # cost_matrix_perm[:, :n_a, :] = cost_matrix[:, perm, :]
+
             assignment_matrix, alphas = alpha_layer(
                 graph_emb_a,
                 graph_emb_b,
             )
+
+            # print(alphas)
 
             assignment_mask = node_mask_a.unsqueeze(2) * node_mask_b.unsqueeze(1)
 
@@ -883,16 +922,31 @@ def main(args):
             col_sums = assignment_matrix.sum(dim=-2, keepdim=True).clamp(min=1e-8)
             assignment_matrix = assignment_matrix / col_sums
 
+            # assignment_matrix_perm = assignment_matrix.clone()
+            # assignment_matrix_perm[:, :n_a, :] = assignment_matrix[:, perm, :]
+
             pred_ged = criterion(
                 cost_matrix,
-                assignment_matrix,
+                assignment_matrix, #_perm
             )
 
             pred_similarity = torch.exp(
                 -pred_ged / avg_num_nodes
             )
 
-            print(pred_similarity)
+            print(pred_ged)
+
+            # d = {
+            #     "node_emb_a": node_emb_a,
+            #     "node_emb_b": node_emb_b,
+            #     "graph_emb_a": graph_emb_a,
+            #     "graph_emb_b": graph_emb_b,
+            #     "cost_matrix": cost_matrix,
+            #     "assignment_matrix": assignment_matrix_perm,
+            #     "n": int(num_nodes_a[0]),
+            #     "perm": perm,
+            # }
+            # torch.save(d, "res/journal/PROTEINS_full/invariance_test/data_perm.pt")
 
             entropy = -(alphas * alphas.clamp_min(1e-8).log()).sum(dim=1)
             print(torch.exp(entropy))
@@ -907,6 +961,10 @@ def main(args):
     )
 
     dataset = [dataset_full[i] for i in valid_indices]
+
+    # G = dataset[2]
+    # G0, perm = permute_graph(G)
+    # dataset[2] = G0
 
     for i in range(1, len(indices)):
         plot_assignments_and_alphas(dataset, indices[0], indices[i], assignment_matrix[i-1].cpu(), alphas[i-1].cpu().numpy())
