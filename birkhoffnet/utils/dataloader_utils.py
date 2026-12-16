@@ -11,6 +11,7 @@ class DataLoaders:
         self.graph_loader = self._create_graph_loader(dataset)
         self.triplet_loader = self._create_triplet_loader(dataset, train_indices, ged_matrix)
         self.train_loader, self.val_loader, self.test_loader = self._create_siamese_loaders(dataset, train_indices, val_indices, test_indices, ged_matrix)
+        self.graph_train_loader, self.graph_val_loader, self.graph_test_loader = self._create_graph_classification_loaders(dataset, train_indices, val_indices, test_indices)
     
     def _create_graph_loader(self, dataset):
         graph_dataset = GraphDataset(dataset)
@@ -29,4 +30,15 @@ class DataLoaders:
             DataLoader(siamese_train, batch_size=len(siamese_train), shuffle=True, num_workers=4),
             DataLoader(siamese_val, batch_size=2048, shuffle=False, num_workers=4),
             DataLoader(siamese_test, batch_size=2048, shuffle=False, num_workers=4)
+        )
+
+    def _create_graph_classification_loaders(self, dataset, train_indices, val_indices, test_indices):
+        train_dataset = [dataset[i] for i in train_indices]
+        val_dataset = [dataset[i] for i in val_indices]
+        test_dataset = [dataset[i] for i in test_indices]
+
+        return (
+            DataLoader(train_dataset, batch_size=512, shuffle=True, num_workers=4),
+            DataLoader(val_dataset, batch_size=1024, shuffle=False, num_workers=4),
+            DataLoader(test_dataset,batch_size=1024,shuffle=False,num_workers=4)
         )

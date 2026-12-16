@@ -80,3 +80,26 @@ class Model(nn.Module):
             graph_embeddings = self.pooling(h)
 
         return node_embeddings[-1], graph_embeddings
+
+
+class GraphClassifier(nn.Module):
+
+    def __init__(self, encoder, num_classes):
+        super().__init__()
+
+        self.encoder = encoder
+
+        self.classifier = nn.Linear(
+            encoder.output_dim,
+            num_classes
+        )
+
+    def forward(self, x, edge_index, batch):
+
+        node_embeddings, graph_embeddings = self.encoder(
+            x, edge_index, batch
+        )
+
+        logits = self.classifier(graph_embeddings)
+
+        return node_embeddings, graph_embeddings, logits

@@ -11,7 +11,7 @@ from torch_geometric.transforms import NormalizeFeatures, Constant
 from birkhoffnet.utils.config import load_data
 from birkhoffnet.utils.dataloader_utils import DataLoaders
 from birkhoffnet.utils.model_utils import ModelFactory
-from birkhoffnet.utils.trainer_utils import TripletTrainer, SiameseTrainer
+from birkhoffnet.utils.trainer_utils import GraphClassificationTrainer, TripletTrainer, SiameseTrainer
 
 
 def get_args_parser():
@@ -115,14 +115,22 @@ def main(args):
 
     if config.encoder.mode == "train":
 
-        triplet_trainer = TripletTrainer(
+        # triplet_trainer = TripletTrainer(
+        #     encoder,
+        #     optimizer,
+        #     scheduler,
+        #     config=config
+        # )
+
+        # encoder = triplet_trainer.train(loaders.triplet_loader)
+        graph_classifier_trainer = GraphClassificationTrainer(
             encoder,
             optimizer,
             scheduler,
             config=config
         )
 
-        encoder = triplet_trainer.train(loaders.triplet_loader)
+        encoder = graph_classifier_trainer.train(loaders.graph_classifier_loader)
 
         encoder.eval()
         encoder.freeze_params(encoder)

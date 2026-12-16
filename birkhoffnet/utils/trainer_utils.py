@@ -8,6 +8,109 @@ from birkhoffnet.losses.triplet_loss import TripletLoss
 
 
 # =========================================================
+# Graph Classification Trainer
+# =========================================================
+
+class GraphClassificationTrainer:
+
+    def __init__(
+        self,
+        model: torch.nn.Module,
+        optimizer: torch.optim.Optimizer,
+        scheduler: torch.optim.lr_scheduler,
+        config: Config
+    ):
+
+        self.model = model
+        self.optimizer = optimizer
+        self.scheduler = scheduler
+        self.config = config
+
+        self.criterion = torch.nn.CrossEntropyLoss()
+
+    def train(self, loader):
+
+        self.model.train()
+
+        best_loss = float('inf')
+        patience_counter = 0
+        patience = 30
+        tol = 1e-4
+
+        for epoch in range(self.config.training.epochs):
+
+            total_loss = 0
+            total_correct = 0
+            total_samples = 0
+
+            for batch in loader:
+
+                batch = batch.to(self.config.device)
+
+                self.optimizer.zero_grad()
+
+                _, graph_embeddings, logits = self.model(
+                    batch.x,
+                    batch.edge_index,
+                    batch.batch
+                )
+
+                labels = batch.y.view(-1).long()
+
+                loss = self.criterion(logits, labels)
+
+                loss.backward()
+                self.optimizer.step()
+
+                # ------ Diagnostics ------
+                predictions = logits.argmax(dim=1)
+
+                correct = (predictions == labels).sum().item()
+
+                batch_size = labels.size(0)
+
+                total_loss += loss.item() * batch_size
+                total_correct += correct
+                total_samples += batch_size
+
+            self.scheduler.step()
+
+            avg_loss = total_loss / total_samples
+            avg_accuracy = total_correct / total_samples
+
+            logging.info(
+                f"[Graph Classification] "
+                f"Epoch {epoch+1}/{self.config.training.epochs}: "
+                f"Loss={avg_loss:.4f} "
+                f"Accuracy={avg_accuracy:.4f}"
+            )
+
+            # ------ Early stopping ------
+            if avg_loss < best_loss - tol:
+
+                best_loss = avg_loss
+                best_epoch = epoch
+                patience_counter = 0
+
+                self._save_checkpoint()
+
+            else:
+                patience_counter += 1
+
+            if patience_counter >= patience:
+
+                logging.info(
+                    f"Early stopping at epoch {epoch+1}. "
+                    f"Best loss={best_loss:.4f} "
+                    f"at epoch {best_epoch+1}"
+                )
+
+                break
+
+        return self.model.encoder
+
+
+# =========================================================
 # Triplet Trainer
 # =========================================================
 
