@@ -37,7 +37,7 @@ class GraphClassificationTrainer:
         patience = 30
         tol = 1e-4
 
-        for epoch in range(self.config.training.epochs):
+        for epoch in range(self.config.training.epochs_triplet):
 
             total_loss = 0
             total_correct = 0
@@ -49,7 +49,7 @@ class GraphClassificationTrainer:
 
                 self.optimizer.zero_grad()
 
-                _, graph_embeddings, logits = self.model(
+                _, _, logits = self.model(
                     batch.x,
                     batch.edge_index,
                     batch.batch
@@ -80,7 +80,7 @@ class GraphClassificationTrainer:
 
             logging.info(
                 f"[Graph Classification] "
-                f"Epoch {epoch+1}/{self.config.training.epochs}: "
+                f"Epoch {epoch+1}/{self.config.training.epochs_triplet}: "
                 f"Loss={avg_loss:.4f} "
                 f"Accuracy={avg_accuracy:.4f}"
             )
@@ -108,6 +108,14 @@ class GraphClassificationTrainer:
                 break
 
         return self.model.encoder
+
+    def _save_checkpoint(self):
+        torch.save({
+            "encoder": self.model.encoder.state_dict(),
+            "criterion": self.criterion.state_dict(),
+            "optimizer": self.optimizer.state_dict(),
+            "scheduler": self.scheduler.state_dict()
+        }, f"{self.config.output_dir}/ckpt_encoder.pth")
 
 
 # =========================================================

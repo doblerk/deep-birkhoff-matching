@@ -1,6 +1,6 @@
 # model_utils.py
 import torch
-from birkhoffnet.models.gnn_models import Model
+from birkhoffnet.models.gnn_models import Model, GraphClassifier
 from birkhoffnet.losses.ged_loss import GEDLoss
 from birkhoffnet.utils.config import Config
 from birkhoffnet.utils.components import ModelComponents, ModelModules, Optimizers
@@ -15,10 +15,19 @@ class ModelFactory:
     @staticmethod
     def initialize(num_features: int, max_graph_size: int, config: Config):
 
-        encoder = Model(
+        # encoder = Model(
+        #     num_features,
+        #     config.model.embedding_dim,
+        #     config.model.num_layers,
+        #     use_attention=False,
+        #     attn_concat=False
+        # ).to(config.device)
+
+        encoder = GraphClassifier(
             num_features,
             config.model.embedding_dim,
             config.model.num_layers,
+            2,
             use_attention=False,
             attn_concat=False
         ).to(config.device)

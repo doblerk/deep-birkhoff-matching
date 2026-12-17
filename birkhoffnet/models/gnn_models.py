@@ -84,15 +84,26 @@ class Model(nn.Module):
 
 class GraphClassifier(nn.Module):
 
-    def __init__(self, encoder, num_classes):
+    def __init__(self, input_dim, hidden_dim, n_layers, num_classes, use_attention=False, attn_concat=True, num_heads=4):
         super().__init__()
 
-        self.encoder = encoder
+        self.encoder = Model(
+            input_dim=input_dim,
+            hidden_dim=hidden_dim,
+            n_layers=n_layers,
+            use_attention=use_attention,
+            attn_concat=attn_concat,
+            num_heads=num_heads
+        )
 
         self.classifier = nn.Linear(
-            encoder.output_dim,
+            self.encoder.output_dim,
             num_classes
         )
+
+    @property
+    def output_dim(self):
+        return self.encoder.output_dim
 
     def forward(self, x, edge_index, batch):
 

@@ -123,6 +123,7 @@ def main(args):
         # )
 
         # encoder = triplet_trainer.train(loaders.triplet_loader)
+
         graph_classifier_trainer = GraphClassificationTrainer(
             encoder,
             optimizer,
@@ -130,7 +131,7 @@ def main(args):
             config=config
         )
 
-        encoder = graph_classifier_trainer.train(loaders.graph_classifier_loader)
+        encoder = graph_classifier_trainer.train(loaders.graph_train_loader)
 
         encoder.eval()
         encoder.freeze_params(encoder)
